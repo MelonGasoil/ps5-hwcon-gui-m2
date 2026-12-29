@@ -30,10 +30,10 @@ replacement = """
 # Use the host Fontconfig library with the host configuration.
 excluded = [
     entry for entry in a.binaries
-    if entry[0].rsplit("/", 1)[-1].startswith("libfontconfig.so")
+    if entry[0].rsplit("/", 1)[-1].startswith(("libfontconfig.so", "libexpat.so"))
 ]
 
-print("Excluded bundled Fontconfig libraries:", excluded)
+print("Excluded bundled system libraries:", excluded)
 
 a.binaries = [
     entry for entry in a.binaries
