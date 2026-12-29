@@ -9,8 +9,8 @@ from . import __version__
 from .backend import logger
 
 REPO = "MelonGasoil/ps5-hwcon-gui-m2"
-LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
-RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
+LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
+RELEASES_PAGE = f"https://github.com/{REPO}/releases"
 REQUEST_TIMEOUT_SECONDS = 10
 CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 
@@ -39,7 +39,32 @@ def fetch_latest_release():
         },
     )
     with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-        release = json.load(response)
+        releases = json.load(response)
+
+    candidates = [
+        release for release in releases
+        if not release.get("draft")
+        and re.fullmatch(
+            r"v\d+(?:\.\d+)+",
+            release.get("tag_name", "")
+        )
+    ]
+
+    if not candidates:
+        return {
+            "tag": None,
+            "name": "",
+            "changelog": "",
+            "url": RELEASES_PAGE,
+            "newer": False,
+            "no_release": True,
+        }
+
+    release = max(
+        candidates,
+        key=lambda item: parse_version(item["tag_name"])
+    )
+
     tag = release["tag_name"]
     return {
         "tag": tag,

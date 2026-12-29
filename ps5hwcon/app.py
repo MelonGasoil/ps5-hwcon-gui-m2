@@ -609,6 +609,16 @@ class AboutPage(QWidget):
                 self.notify(result)
             return
         self.release = result["data"]
+
+        if self.release.get("no_release"):
+            self.update_button.setText("Check for Updates")
+            if manual:
+                self.notify({
+                    "success": True,
+                    "message": "No releases have been published yet."
+                })
+            return
+
         name = self.release["name"]
         newer = self.release["newer"]
         self.update_button.setText(f"View {name} Changelog" if newer else "Check for Updates")
