@@ -1,7 +1,7 @@
 <h1 align="center">PS5 Hardware Control — M.2 Edition</h1>
 
 <p align="center">
-  <img src="docs/about.png" alt="About tab" width="70%">
+  <img src="docs/m2-about.png" alt="About tab" width="70%">
 </p>
 
 <p align="center">
@@ -40,6 +40,19 @@ with boot files stored directly on the M.2 Linux filesystem.
 - CachyOS kernel update and rollback interface.
 - Boot file backups.
 - Independent application update notifications.
+
+
+### M.2 Edition screenshots
+
+#### System — Boot and kernel management
+
+![System](docs/m2-system.png)
+
+#### Memory and Display
+
+| Memory | Display |
+| --- | --- |
+| ![Memory](docs/m2-memory.png) | ![Display](docs/m2-display.png) |
 
 ### Enable Abrocoma kernel management
 
