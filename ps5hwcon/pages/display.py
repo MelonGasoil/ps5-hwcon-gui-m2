@@ -6,6 +6,24 @@ from .boot_options import BOOT_OPTIONS_NOTE, BootOptionRow
 
 DISPLAY_OPTIONS = (
     (
+        "force_vrr",
+        "FreeSync / VRR",
+        "Explicitly enable or disable VRR at boot.",
+        "Requires a compatible display.",
+    ),
+    (
+        "extended_tmds",
+        "HDMI Extended TMDS",
+        "Enable extended HDMI modes, if supported.",
+        "Requires a reboot.",
+    ),
+    (
+        "rest_mode",
+        "Rest Mode (S3)",
+        "Request experimental suspend and resume support.",
+        "Firmware and kernel dependent.",
+    ),
+    (
         "force_1080p",
         "1080p Safe Mode",
         "Only allows 1080p at 60 Hz, to get a picture back. Turn it off afterwards.",
@@ -104,6 +122,11 @@ class DisplayPage(Page):
         state = self.state
         for row in self.rows:
             row.render(state, self.saving is not None)
+            m2 = bool(state and state.get("m2_mode"))
+            if row.key in ("force_vrr", "extended_tmds", "rest_mode"):
+                row.setVisible(m2)
+            elif row.key == "no_vrr":
+                row.setVisible(not m2)
         hdmi = state["hdmi"] if state else None
         self.link_card.setVisible(hdmi is not None)
         if hdmi is None:

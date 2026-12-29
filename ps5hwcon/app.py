@@ -28,6 +28,7 @@ from .common import APP_TITLE
 from .pages.cpu import CpuPage
 from .pages.dashboard import DashboardPage
 from .pages.display import DisplayPage
+from .pages.system import SystemPage
 from .pages.fan import FanPage
 from .pages.gpu import GpuPage
 from .pages.group import PageGroup
@@ -683,6 +684,7 @@ class MainWindow(QMainWindow):
         ("Memory", MemoryPage),
         ("Display", DisplayPage),
         ("LED", LedPage),
+        ("System", SystemPage),
     )
 
     def __init__(self, bridge, tray=None, start_hidden=False):

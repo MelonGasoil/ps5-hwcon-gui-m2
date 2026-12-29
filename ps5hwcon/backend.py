@@ -1590,13 +1590,89 @@ def _fat_mounts():
             mounts.append(f"{SYSFS_ROOT}{_unescape_octal(row[1])}")
     return mounts
 
+def _m2_boot_mount():
+    """Detect an NVMe root filesystem with M2 boot files."""
+    import stat
+
+    try:
+        if os.path.abspath(SYSFS_ROOT or "/") != "/":
+            return None
+
+        root_spec = _running_root()
+        if not root_spec:
+            return None
+
+        if _root_filesystem() != "ext4":
+            return None
+
+        root_device = os.stat("/").st_dev
+        major = os.major(root_device)
+        minor = os.minor(root_device)
+
+        sys_device = os.path.realpath(
+            f"/sys/dev/block/{major}:{minor}"
+        )
+        device_name = os.path.basename(sys_device)
+
+        if not re.fullmatch(r"nvme\d+n\d+p\d+", device_name):
+            return None
+
+        if root_spec.startswith("UUID="):
+            device = "/dev/disk/by-uuid/" + root_spec.split("=", 1)[1]
+        elif root_spec.startswith("/dev/"):
+            device = root_spec
+        elif root_spec.startswith(("LABEL=", "PARTUUID=", "PARTLABEL=")):
+            result = _run_command(
+                "blkid", "-c", "/dev/null", "-o", "device", "-t", root_spec
+            )
+            if result is None or result.returncode != 0:
+                return None
+            devices = result.stdout.splitlines()
+            if len(devices) != 1:
+                return None
+            device = devices[0]
+        else:
+            return None
+
+        device_stat = os.stat(device)
+        if not stat.S_ISBLK(device_stat.st_mode):
+            return None
+        if device_stat.st_rdev != root_device:
+            return None
+
+        for name in ("bzImage", "initrd.img", "cmdline.txt"):
+            path = "/" + name
+            if not os.path.isfile(path):
+                return None
+            if os.stat(path).st_dev != root_device:
+                return None
+
+        line = _split_cmdline(_read_cmdline_sync("/cmdline.txt"))[0]
+
+        if _root_argument(line) != root_spec:
+            return None
+
+        return "/"
+
+    except (OSError, ValueError, UnicodeDecodeError, IndexError):
+        return None
+
+
 def _boot_mount():
+    m2 = _m2_boot_mount()
+    if m2:
+        return m2
     mounts = [mount for mount in _fat_mounts() if _boot_file_in(mount, "cmdline.txt")]
     root = _running_root()
     matching = [mount for mount in mounts if _cmdline_root(mount) == root]
     return (matching or mounts or [None])[0]
 
 def _boot_file(name):
+    if _m2_boot_mount():
+        if name == "vram.txt":
+            return None
+        path = os.path.join("/", name)
+        return path if os.path.isfile(path) else None
     mount = _boot_mount()
     return _boot_file_in(mount, name) if mount else None
 
@@ -1638,6 +1714,8 @@ def _probe_boot_partition(device, target, roots, problems):
 def _ensure_boot_mounted_sync():
     global _boot_problem
     _boot_problem = None
+    if _m2_boot_mount():
+        return
     root = _running_root()
     found = _boot_mount()
     if found and _cmdline_root(found) == root:
@@ -1687,6 +1765,12 @@ async def _ensure_boot_mounted():
 
 def _with_writable_boot(func, *args):
     mount = _boot_mount()
+    if mount is None:
+        return _boot_missing()
+    if mount == "/":
+        if os.statvfs(mount).f_flag & os.ST_RDONLY:
+            return "M2 root filesystem is read-only."
+        return func(*args)
     read_only = bool(os.statvfs(mount).f_flag & os.ST_RDONLY)
     if read_only and not _command_ok("mount", "-o", "remount,rw", mount):
         return f"{mount} couldn't be made writable"
@@ -1779,6 +1863,8 @@ def _read_gpu_memory_sync():
     cmdline_path = _boot_file("cmdline.txt")
     vram_path = _boot_file("vram.txt")
     vram = VRAM_DEFAULT_BYTES
+    if _m2_boot_mount():
+        vram = _read_running_vram() or VRAM_DEFAULT_BYTES
     if vram_path is not None:
         vram = _parse_vram(_read_sysfs(vram_path))
     gtt_pages = None
@@ -1793,6 +1879,7 @@ def _read_gpu_memory_sync():
         "boot_error": None if cmdline_path else _boot_missing(),
         "vram_running": _read_running_vram(),
         "vram_configured": vram,
+        "vram_locked": bool(_m2_boot_mount()),
         "gtt_pages": gtt_pages,
         "gtt_pending": gtt_pages != booted_pages,
     }
@@ -2173,6 +2260,21 @@ def _read_hdmi_status_sync():
     return status
 
 
+M2_DISPLAY_OPTIONS = {
+    "force_vrr": ("hdmi.vrr=1", BOOT_OPTIONS["no_vrr"][1]),
+    "extended_tmds": ("hdmi.extended_tmds=1", None),
+    "rest_mode": ("S3_RESUME_ENABLED=1", None),
+}
+
+BOOT_OPTIONS.update(M2_DISPLAY_OPTIONS)
+
+
+def _m2_option_enabled(line, argument):
+    name = argument.split("=", 1)[0]
+    values = [token.split("=", 1)[1] for token in line.split() if token.startswith(name + "=")]
+    return bool(values and values[-1] == "1")
+
+
 def _read_boot_options_sync():
     path = _boot_file("cmdline.txt")
     line = _split_cmdline(_read_cmdline_sync(path))[0] if path else None
@@ -2184,6 +2286,9 @@ def _read_boot_options_sync():
     for key, (argument, parameter) in BOOT_OPTIONS.items():
         configured = _boot_option_set(line, argument) if line is not None else None
         running = _boot_option_set(running_line, argument) if running_line is not None else None
+        if key in M2_DISPLAY_OPTIONS:
+            configured = _m2_option_enabled(line, argument) if line is not None else None
+            running = _m2_option_enabled(running_line, argument) if running_line is not None else None
         options[key] = {
             "supported": parameter is None or os.path.exists(os.path.join(MODULE_DIR, parameter)),
             "configured": configured,
@@ -2192,6 +2297,7 @@ def _read_boot_options_sync():
         }
     return {
         "options": options,
+        "m2_mode": bool(_m2_boot_mount()),
         "hdmi": _read_hdmi_status_sync(),
         "cmdline_path": path,
         "boot_error": None if path else _boot_missing(),
@@ -3368,9 +3474,20 @@ class Backend:
             path = state["cmdline_path"]
             if path is None:
                 return _fail(_boot_missing())
+            if key in M2_DISPLAY_OPTIONS:
+                if not state.get("m2_mode"):
+                    return _fail("This option requires M2 boot.")
+                name = argument.split("=", 1)[0]
+                pattern = re.compile(r"(?:^|\s+)" + re.escape(name) + r"(?:=\S+)?(?=\s|$)")
+                wanted = argument if enabled else (
+                    name + "=0" if key != "rest_mode" else None
+                )
+                changes = ((pattern, wanted),)
+            else:
+                changes = ((_boot_option_pattern(argument), argument if enabled else None),)
             ok, error = await _guarded_io(
-                "Updating cmdline.txt", path, _with_writable_boot, _set_cmdline_args_sync, path,
-                ((_boot_option_pattern(argument), argument if enabled else None),),
+                "Updating cmdline.txt", path, _with_writable_boot,
+                _set_cmdline_args_sync, path, changes,
             )
             if not ok or error:
                 return _fail(error)
@@ -3387,6 +3504,41 @@ class Backend:
         if not ok:
             return _fail(error)
         return _ok("Retrying the 4K120 link. The screen may go black for a moment.")
+
+    async def get_m2_system(self):
+        import asyncio
+        from . import system_tools
+
+        state = await asyncio.to_thread(system_tools.read_state)
+        return _ok("System status read", state, log=False)
+
+    async def check_m2_kernel(self):
+        import asyncio
+        from . import system_tools
+
+        state = await asyncio.to_thread(system_tools.check_kernel)
+        return _ok("Kernel availability checked", state)
+
+    async def backup_m2_boot(self):
+        import asyncio
+        from . import system_tools
+
+        async with _boot_lock:
+            path = await asyncio.to_thread(system_tools.backup_boot)
+        return _ok("Boot backup saved: " + path, {"path": path})
+
+    async def launch_m2_kernel(self, mode, version=""):
+        import asyncio
+        from . import system_tools
+
+        async with _boot_lock:
+            await asyncio.to_thread(
+                system_tools.launch_kernel, mode, version
+            )
+        return _ok(
+            "Updater opened in Konsole. Confirm there.",
+            {}
+        )
 
     async def get_warm_reboot(self):
         async with _boot_lock:
@@ -3496,6 +3648,11 @@ class Backend:
         return _ok("GPU memory read", result, log=False)
 
     async def set_vram(self, megabytes):
+        if _m2_boot_mount():
+            return _fail(
+                "M2Loader VRAM is configured through Linux Flasher, "
+                "not through the NVMe vram.txt file."
+            )
         megabytes = _coerce_int(megabytes)
         if megabytes is None or not VRAM_MIN_MB <= megabytes <= VRAM_MAX_MB:
             return _fail(

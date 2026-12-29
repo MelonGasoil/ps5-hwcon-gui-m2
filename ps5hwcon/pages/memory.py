@@ -419,14 +419,15 @@ class MemoryPage(Page):
             self._render_gtt_row(memory, ready)
 
         configured = memory["vram_configured"] if memory else None
+        vram_enabled = enabled and not bool(memory and memory.get("vram_locked"))
         for megabytes, button in self.vram_buttons.items():
-            button.setEnabled(enabled)
+            button.setEnabled(vram_enabled)
             button.set_selected(configured == megabytes * MIB)
             button.set_busy(self.memory_saving == ("set_vram", megabytes))
-        self.vram_input.setEnabled(enabled)
+        self.vram_input.setEnabled(vram_enabled)
         custom = self._custom_vram_mb()
         self.vram_custom_button.setEnabled(
-            enabled and custom is not None and custom * MIB != configured
+            vram_enabled and custom is not None and custom * MIB != configured
         )
         busy = self.memory_saving == ("set_vram", "custom")
         self.vram_custom_button.setText("Applying…" if busy else "Set")
@@ -443,6 +444,8 @@ class MemoryPage(Page):
         value = format_bytes(running) if running is not None else "Unknown"
         if not ready:
             self.vram_row.set(value, memory["boot_error"])
+        elif memory.get("vram_locked"):
+            self.vram_row.set(value, "M2Loader: VRAM managed by Linux Flasher")
         elif configured < TOO_SMALL_VRAM:
             self.vram_row.set(
                 value,
