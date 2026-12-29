@@ -1,4 +1,4 @@
-APP_TITLE = "PS5 Hardware Control"
+APP_TITLE = "PS5 Hardware Control — M.2 Edition"
 
 FAN_MIN = 40
 FAN_MAX = 90

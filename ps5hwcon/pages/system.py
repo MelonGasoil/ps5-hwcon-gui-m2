@@ -18,6 +18,7 @@ class SystemPage(Page):
         self.config = boot.add(InfoRow("Boot configuration"))
 
         kernel = self.add(Card("Kernel Management"))
+        self.provider = kernel.add(InfoRow("Kernel provider"))
         self.running = kernel.add(InfoRow("Running kernel"))
         self.installed = kernel.add(InfoRow("Installed kernel"))
         self.latest = kernel.add(InfoRow("Available kernel"))
@@ -126,9 +127,14 @@ class SystemPage(Page):
         s = self.state
         m2 = bool(s.get("m2"))
         enabled = m2 and not self.busy
+        kernel_enabled = enabled and bool(s.get("kernel_enabled"))
 
         self.mode.set("M.2 NVMe" if m2 else "Standard / unknown")
         self.config.set("/cmdline.txt" if m2 else "Not detected")
+        self.provider.set(
+            "Abrocoma / PS5 CachyOS"
+            if s.get("kernel_enabled") else "Not enabled"
+        )
         self.running.set(s.get("running") or "Unknown")
         self.installed.set(
             s.get("installed") or "Unknown",
@@ -137,10 +143,10 @@ class SystemPage(Page):
         self.latest.set(s.get("latest") or "Not checked")
         self.previous.set(s.get("previous") or "Unavailable")
 
-        self.check_button.setEnabled(enabled)
+        self.check_button.setEnabled(kernel_enabled)
         self.update_button.setEnabled(
-            enabled and bool(s.get("newer")) and not s.get("pending")
+            kernel_enabled and bool(s.get("newer")) and not s.get("pending")
         )
-        self.rollback_button.setEnabled(enabled and bool(s.get("rollback")))
+        self.rollback_button.setEnabled(kernel_enabled and bool(s.get("rollback")))
         self.backup_button.setEnabled(enabled)
         self.refresh_button.setEnabled(not self.busy)

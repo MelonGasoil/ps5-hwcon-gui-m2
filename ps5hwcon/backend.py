@@ -1642,9 +1642,12 @@ def _m2_boot_mount():
 
         for name in ("bzImage", "initrd.img", "cmdline.txt"):
             path = "/" + name
-            if not os.path.isfile(path):
+            info = os.lstat(path)
+            if not stat.S_ISREG(info.st_mode):
                 return None
-            if os.stat(path).st_dev != root_device:
+            if info.st_dev != root_device:
+                return None
+            if info.st_uid != 0 or info.st_mode & 0o022:
                 return None
 
         line = _split_cmdline(_read_cmdline_sync("/cmdline.txt"))[0]

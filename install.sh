@@ -12,7 +12,7 @@ SETTINGS_DIR="/var/lib/ps5-hwcon"
 SUDOERS_FILE="/etc/sudoers.d/$APP_NAME"
 PASSWORDLESS_MARKER="$PREFIX/passwordless"
 MIN_PYTHON="3.9"
-REPO="NotHavocc/ps5-hwcon-gui"
+REPO="MelonGasoil/ps5-hwcon-gui-m2"
 REF="main"
 
 SRC_DIR=""
@@ -172,7 +172,7 @@ SRC_PARTS=(pyproject.toml README.md LICENSE ps5hwcon)
 sudo rm -rf -- "$PREFIX/src.new"
 sudo mkdir -p "$PREFIX/src.new"
 if ! (cd "$SRC_DIR" && tar -cf - --exclude='__pycache__' --exclude='*.egg-info' \
-  "${SRC_PARTS[@]}") | sudo tar -xf - -C "$PREFIX/src.new"; then
+  "${SRC_PARTS[@]}") | sudo tar --no-same-owner --no-same-permissions -xf - -C "$PREFIX/src.new"; then
   sudo rm -rf -- "$PREFIX/src.new"
   die "Couldn't copy the app to $PREFIX/src"
 fi
@@ -237,8 +237,8 @@ sudo chmod 755 "$BIN_LINK"
 sudo tee "$DESKTOP_FILE" >/dev/null <<EOF
 [Desktop Entry]
 Type=Application
-Name=PS5 Hardware Control
-Comment=Fan, CPU/GPU clocks and LED control for PS5 Linux
+Name=PS5 Hardware Control - M.2 Edition
+Comment=Hardware and M.2 boot management for PS5 Linux
 Exec=$BIN_LINK
 Icon=$PREFIX/src/ps5hwcon/icon.png
 Terminal=false

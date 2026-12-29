@@ -8,7 +8,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from . import __version__
 from .backend import logger
 
-REPO = "NotHavocc/ps5-hwcon-gui"
+REPO = "MelonGasoil/ps5-hwcon-gui-m2"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
 REQUEST_TIMEOUT_SECONDS = 10

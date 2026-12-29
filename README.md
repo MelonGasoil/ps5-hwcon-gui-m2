@@ -1,11 +1,11 @@
-<h1 align="center">ps5-hwcon-gui</h1>
+<h1 align="center">PS5 Hardware Control — M.2 Edition</h1>
 
 <p align="center">
   <img src="docs/about.png" alt="About tab" width="70%">
 </p>
 
 <p align="center">
-  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/NotHavocc/ps5-hwcon-gui">
+  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/MelonGasoil/ps5-hwcon-gui-m2">
   <img alt="Discord" src="https://img.shields.io/discord/1562764939486298175?logo=discord&label=PS5Linux%20Server">
   <img alt="Static" src="https://img.shields.io/badge/open_source-with_%3C3-blue">
 </p>
@@ -16,6 +16,62 @@ PS5 Linux. Control your PS5's hardware on Linux with ease.
 </p>
 
 ---
+
+
+## About the M.2 Edition
+
+An independent community fork of
+[PS5 Hardware Control by NotHavocc](https://github.com/NotHavocc/ps5-hwcon-gui),
+maintained by MelonGasoil.
+
+This edition adds support for M2Loader-based CachyOS installations
+with boot files stored directly on the M.2 Linux filesystem.
+
+### M.2 Edition features
+
+- Automatic detection of the supported M.2 boot layout.
+- Root-level cmdline.txt configuration.
+- VRAM configuration protection when managed by LinuxFlasher.
+- GTT memory limit configuration.
+- FreeSync / VRR and HDMI Extended TMDS boot options.
+- Rest Mode S3 boot configuration.
+- Dedicated System page.
+- Running, installed and backup kernel version detection.
+- CachyOS kernel update and rollback interface.
+- Boot file backups.
+- Independent application update notifications.
+
+### Enable Abrocoma kernel management
+
+Kernel management is disabled by default to avoid applying
+an incompatible kernel updater to other PS5 Linux distributions.
+
+Only on a compatible Abrocoma PS5 CachyOS installation, run:
+
+    printf '%s\n' 'abrocoma/PS5-CachyOS' | sudo install -o root -g root -m 644 /dev/stdin /etc/ps5-hwcon-abrocoma-kernel
+
+Restart the application afterwards.
+
+To disable kernel management again:
+
+    sudo rm /etc/ps5-hwcon-abrocoma-kernel
+
+Boot file backups and other Hardware Control features do not
+require this authorization.
+
+### Compatibility and development status
+
+Experimental community edition, initially tested on a PS5 Fat
+with firmware 4.03, CachyOS and M2Loader.
+
+Kernel update and rollback operations from the GUI are still
+under validation. Keep a working USB recovery environment.
+
+VRAM allocation in this M2Loader configuration must be managed
+through LinuxFlasher. Rest Mode and display capabilities depend
+on the firmware, kernel and connected hardware.
+
+The original project's license and developer credits are retained.
 
 ## Requirements
 
@@ -30,7 +86,7 @@ PS5 Linux. Control your PS5's hardware on Linux with ease.
 Run this on the PS5 as your normal user (not root):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/MelonGasoil/ps5-hwcon-gui-m2/main/install.sh | bash
 ```
 
 From a copy of this repo, `./install.sh` does the same without downloading anything.
@@ -38,7 +94,7 @@ From a copy of this repo, `./install.sh` does the same without downloading anyth
 Run the same command again to update. Your settings are kept. To uninstall:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/MelonGasoil/ps5-hwcon-gui-m2/main/install.sh | bash -s -- --uninstall
 ```
 
 Once installed, open it from the app menu or a terminal:
@@ -52,7 +108,7 @@ The app needs root, so it asks for your password each time it opens. To skip tha
 `--passwordless` to the install command:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash -s -- --passwordless
+curl -fsSL https://raw.githubusercontent.com/MelonGasoil/ps5-hwcon-gui-m2/main/install.sh | bash -s -- --passwordless
 ```
 
 This adds a sudoers rule for your user that only covers opening this app, and updates keep it. The

@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -15,6 +16,42 @@ UPDATER_URL = (
 )
 
 BACKUP_DIR = Path("/var/lib/ps5-hwcon/m2-backups")
+
+KERNEL_PROVIDER_FILE = Path("/etc/ps5-hwcon-abrocoma-kernel")
+
+
+def kernel_management_enabled():
+    try:
+        info = KERNEL_PROVIDER_FILE.lstat()
+
+        if not stat.S_ISREG(info.st_mode):
+            return False
+
+        if info.st_uid != 0 or info.st_mode & 0o022:
+            return False
+
+        return (
+            KERNEL_PROVIDER_FILE.read_text().strip()
+            == "abrocoma/PS5-CachyOS"
+        )
+
+    except OSError:
+        return False
+
+
+def safe_boot_file(path):
+    try:
+        info = os.lstat(path)
+        return bool(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == 0
+            and not info.st_mode & 0o022
+            and info.st_dev == os.stat("/").st_dev
+            and info.st_size > 0
+        )
+    except OSError:
+        return False
+
 
 
 def kernel_version(path):
@@ -42,12 +79,16 @@ def read_state():
 
     rollback = bool(
         m2 and previous
-        and os.path.isfile("/initrd.img.bak")
+        and safe_boot_file("/bzImage.bak")
+        and safe_boot_file("/initrd.img.bak")
         and os.path.isdir("/usr/lib/modules/" + previous)
     )
 
     return {
         "m2": m2,
+        "kernel_enabled": bool(
+            m2 and installed and kernel_management_enabled()
+        ),
         "running": running,
         "installed": installed,
         "previous": previous,
@@ -62,6 +103,11 @@ def check_kernel():
     state = read_state()
     if not state["m2"]:
         raise RuntimeError("Supported M2 boot layout not detected.")
+
+    if not state["kernel_enabled"]:
+        raise RuntimeError(
+            "Abrocoma kernel management has not been enabled."
+        )
 
     result = subprocess.run(
         [
@@ -187,6 +233,11 @@ def launch_kernel(mode, expected=""):
 
     if not state["m2"]:
         raise RuntimeError("Supported M2 boot layout not detected.")
+
+    if not state["kernel_enabled"]:
+        raise RuntimeError(
+            "Abrocoma kernel management has not been enabled."
+        )
 
     if mode == "update":
         if state["pending"]:

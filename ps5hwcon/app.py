@@ -456,7 +456,11 @@ class UpdateDialog(QDialog):
 
 
 class AboutPage(QWidget):
-    LINKS = (("My Website", "https://nothavoc.is-a.dev"),)
+    LINKS = (
+        ("M.2 Edition", "https://github.com/MelonGasoil/ps5-hwcon-gui-m2"),
+        ("Original Project", "https://github.com/NotHavocc/ps5-hwcon-gui"),
+        ("NotHavocc", "https://nothavoc.is-a.dev"),
+    )
 
     def __init__(self, bridge, notify, on_console, updates, settings):
         super().__init__()
@@ -481,12 +485,21 @@ class AboutPage(QWidget):
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(icon)
         self.title = QLabel(APP_TITLE)
+        self.title.setWordWrap(True)
         self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.title)
         self.version = QLabel(f"Version {__version__}")
         self.version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.version.setStyleSheet("color: #aaaaaa;")
         layout.addWidget(self.version)
+
+        credits = QLabel(
+            "Original developer: NotHavocc\n"
+            "M.2 Edition maintainer: MelonGasoil"
+        )
+        credits.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        credits.setStyleSheet("color: #aaaaaa; font-size: 12px;")
+        layout.addWidget(credits)
         desc = QLabel("Fan, CPU, GPU, memory and LED control for PS5 Linux")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setStyleSheet("color: #cccccc; margin-top: 10px;")
